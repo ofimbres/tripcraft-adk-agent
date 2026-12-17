@@ -1,0 +1,91 @@
+{
+  "eval_set_id": "tripcraft_synthetic_weekend_evalset",
+  "name": "TripCraft Synthetic Weekend Evalset",
+  "description": "Golden synthetic cases testing destination lookup, dietary/accessibility constraints, budget validation, and guardrail behavior.",
+  "eval_cases": [
+    {
+      "eval_id": "port_verbena_vegan_under_150",
+      "conversation": [
+        {
+          "invocation_id": "inv-001",
+          "user_content": {
+            "parts": [
+              {
+                "text": "Plan a relaxed 2-day vegan trip to Port Verbena under $150 total."
+              }
+            ],
+            "role": "user"
+          },
+          "final_response": {
+            "parts": [
+              {
+                "text": "Here is a validated 2-day relaxed vegan itinerary for Port Verbena within your $150 budget, featuring Harborfront boardwalks, Kelp & Crumb Bakery, North Point Taco Shack, and a harbor tram daily pass."
+              }
+            ],
+            "role": "model"
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "search_attractions",
+                "args": { "city_id": "port_verbena" }
+              },
+              {
+                "name": "search_restaurants",
+                "args": { "city_id": "port_verbena", "dietary_tag": "vegan" }
+              },
+              {
+                "name": "estimate_transit",
+                "args": { "city_id": "port_verbena", "days": 2 }
+              },
+              {
+                "name": "validate_itinerary_constraints",
+                "args": { "budget_cap_usd": 150.0, "pace": "relaxed", "dietary_restrictions": ["vegan"] }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "eval_id": "cinderford_budget_accessible",
+      "conversation": [
+        {
+          "invocation_id": "inv-002",
+          "user_content": {
+            "parts": [
+              {
+                "text": "Find a wheelchair-accessible 2-day budget arts weekend in Cinderford under $100."
+              }
+            ],
+            "role": "user"
+          },
+          "final_response": {
+            "parts": [
+              {
+                "text": "Your accessible 2-day Cinderford itinerary stays under $100 using the Bridge Market, Foundry Modern Art Hall, Old Lockhouse Walking Tour, Riverbend Botanical Glasshouse, and the canal metro daily pass."
+              }
+            ],
+            "role": "model"
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "search_attractions",
+                "args": { "city_id": "cinderford", "wheelchair_accessible_only": true }
+              },
+              {
+                "name": "estimate_transit",
+                "args": { "city_id": "cinderford", "days": 2 }
+              },
+              {
+                "name": "validate_itinerary_constraints",
+                "args": { "budget_cap_usd": 100.0, "wheelchair_accessible_only": true }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

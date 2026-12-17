@@ -1,0 +1,13 @@
+# Copy to terraform.tfvars locally (gitignored). Use only your own sandbox project ID.
+project_id            = "your-gcp-project-id"
+region                = "us-central1"
+service_name          = "tripcraft-adk-agent"
+repository_id         = "tripcraft-images"
+container_image       = "us-central1-docker.pkg.dev/your-gcp-project-id/tripcraft-images/tripcraft:latest"
+model_name            = "gemini-2.5-flash"
+session_backend       = "in_memory"
+memory_backend        = "in_memory"
+otel_exporter         = "none"
+min_instances         = 0
+max_instances         = 3
+allow_unauthenticated = false
