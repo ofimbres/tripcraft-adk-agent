@@ -31,9 +31,15 @@ variable "container_image" {
 }
 
 variable "model_name" {
-  description = "Gemini model identifier passed to TripCraft."
+  description = "Fast-tier Gemini model identifier for intake, parallel research, validation, and formatting."
   type        = string
   default     = "gemini-2.5-flash"
+}
+
+variable "reasoning_model_name" {
+  description = "Reasoning-tier Gemini model identifier for multi-constraint itinerary synthesis and refinement."
+  type        = string
+  default     = "gemini-2.5-pro"
 }
 
 variable "session_backend" {

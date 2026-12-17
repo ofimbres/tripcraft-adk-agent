@@ -105,6 +105,14 @@ resource "google_cloud_run_v2_service" "tripcraft" {
         value = var.model_name
       }
       env {
+        name  = "GEMINI_FAST_MODEL"
+        value = var.model_name
+      }
+      env {
+        name  = "GEMINI_REASONING_MODEL"
+        value = var.reasoning_model_name
+      }
+      env {
         name  = "GOOGLE_CLOUD_PROJECT"
         value = var.project_id
       }

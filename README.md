@@ -22,8 +22,9 @@ flowchart TD
     J --> DR[itinerary_drafter]
     DR --> V[budget_validator<br/>Deterministic Cost, Pace, Diet & Access Checks]
     V -->|Violations & retries left| DR
-    V -->|Passed or max retries reached| P[response_presenter<br/>Structured Itinerary + Highlights]
-    P --> O[User Response + OTel Trace + JSON Logs]
+    V -->|Passed or max retries reached| P[response_presenter<br/>gemini-2.5-flash]
+    P --> H{HITL Confirmation Gate<br/>Unvalidated / $250+ Draft Save<br/>or Simulated Booking}
+    H -->|Approved / Safe| O[User Response + OTel Trace + JSON Logs]
 ```
 
 ---
@@ -34,9 +35,26 @@ flowchart TD
 | :--- | :--- | :--- |
 | **Tool & Interface Design** | `app/tools/`, `app/schemas.py`, `app/server.py` | Strongly typed Pydantic schemas, consistent `{status, data, error_message}` envelopes, strict input bounds, read-only vs. state-mutating tool separation, and an A2A-style agent card at `/.well-known/agent.json`. |
 | **Context & Memory** | `app/memory.py`, `app/tools/planning_tools.py` | `SessionService` factory (`InMemorySessionService` default, `DatabaseSessionService` via `SESSION_DB_URL`), `MemoryService` factory (`InMemoryMemoryService` default, optional `VertexAiMemoryBankService`), preference save/recall tools, and `build_bounded_context()` compaction. |
-| **Orchestration & Logic** | `app/agent.py`, `app/sub_agents/`, `app/callbacks.py` | Multi-agent routing, parallel research fan-out, sequential synthesis, bounded validator refinement loop (`max_iterations = 2`), deterministic safety/audit callbacks (`before_model`, `after_model`, `before_tool`, `after_tool`), and structured `TripItinerary` output. |
+| **Orchestration & Logic** | `app/agent.py`, `app/sub_agents/`, `app/callbacks.py`, `app/tools/planning_tools.py` | Multi-agent ADK 2.x `Workflow` graph (parallel fan-out/fan-in, bounded refinement loop), **strategic two-tier model routing** (`gemini-2.5-flash` vs. `gemini-2.5-pro`), **native ADK Human-in-the-Loop (`HITL`) confirmation stops** (`FunctionTool(..., require_confirmation=...)` + `request_confirmation`), deterministic safety/audit callbacks, and structured `TripItinerary` output. |
 | **Observability & Tracing** | `app/observability.py`, `app/server.py`, `tests/evals/` | OpenTelemetry tracing (JSONL default, console, or OTLP exporter), trace-correlated structured JSON logging with secret redaction, in-process latency/token metrics at `/metrics/summary`, and synthetic ADK evaluation dataset (`tripcraft.evalset.json`). |
 | **Infrastructure & CI/CD** | `infra/Dockerfile`, `infra/docker-compose.yml`, `infra/terraform/`, `.github/workflows/ci.yml` | Multi-stage non-root Docker image, optional Jaeger OTLP compose profile, parameterized Cloud Run Terraform IaC (least-privilege SA, Artifact Registry, Secret Manager container, health probes), and GitHub Actions running `ruff`, `mypy`, `pytest`, secret scan, `terraform fmt/validate`, and Docker build. |
+
+---
+
+## Strategic Model Routing & Human-in-the-Loop (`HITL`)
+
+### Model Routing Tiers
+Configurable via `GEMINI_FAST_MODEL` and `GEMINI_REASONING_MODEL` (see `.env.example` and `infra/terraform/variables.tf`):
+
+| Agent Node | Model Tier | Default Model | Rationale |
+| :--- | :--- | :--- | :--- |
+| `intake_router`, `attractions_researcher`, `dining_researcher`, `transit_researcher`, `budget_validator`, `response_presenter` | Fast | `gemini-2.5-flash` | Low-latency, cost-efficient intent extraction, parallel lookups, tool dispatch, and formatting. |
+| `itinerary_drafter` | Reasoning | `gemini-2.5-pro` | Balances competing budget, pace, duplicate, dietary, and accessibility constraints across days and applies validator feedback. |
+
+### Human-in-the-Loop Confirmation Stops
+High-stakes or unvalidated mutations are gated with native ADK `FunctionTool(..., require_confirmation=...)` and `ToolContext.request_confirmation(...)`:
+- **`book_trip_itinerary` (always gated):** `require_confirmation=True`. Simulates a booking (zero real charges) and emits a `SYNTH-*` confirmation code only after explicit traveler approval (`confirmed=True`).
+- **`save_itinerary_draft` (conditionally gated):** `require_confirmation=requires_draft_confirmation`. Auto-saves validated drafts under `$250`, and pauses for human sign-off when `validation_passed` is `False` or `budget.total_usd >= $250`.
 
 ---
 

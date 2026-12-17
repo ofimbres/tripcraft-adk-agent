@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -12,6 +13,7 @@ from google.adk.tools.tool_context import ToolContext
 from app.schemas import BudgetBreakdown, ToolResponse, ValidationReport
 
 DRAFTS_DIR = Path("./data/drafts")
+HIGH_BUDGET_CONFIRMATION_THRESHOLD_USD = 250.0
 _SAFE_ID_RE = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
 _PACE_MAX_HOURS = {"relaxed": 7.0, "balanced": 9.5, "packed": 12.0}
 _ALLOWED_PREFERENCE_KEYS = {
@@ -336,3 +338,117 @@ def save_itinerary_draft(
         status="ok",
         data={"draft_id": clean_id, "saved_path": str(target)},
     ).model_dump()
+
+
+def requires_draft_confirmation(
+    draft_id: str,
+    itinerary_json: str,
+    tool_context: ToolContext | None = None,
+) -> bool:
+    """Require Human-in-the-Loop approval before saving high-budget or unvalidated drafts.
+
+    Triggers confirmation when the draft's total cost meets or exceeds
+    ``HIGH_BUDGET_CONFIRMATION_THRESHOLD_USD`` ($250) or when ``validation_passed`` is False.
+    """
+    del draft_id, tool_context
+    try:
+        payload = json.loads(itinerary_json)
+    except json.JSONDecodeError:
+        return True
+    if not isinstance(payload, dict):
+        return True
+
+    if payload.get("validation_passed") is False:
+        return True
+
+    budget = payload.get("budget")
+    if isinstance(budget, dict):
+        total = budget.get("total_usd")
+        if (
+            isinstance(total, (int, float))
+            and not isinstance(total, bool)
+            and float(total) >= HIGH_BUDGET_CONFIRMATION_THRESHOLD_USD
+        ):
+            return True
+    return False
+
+
+def book_trip_itinerary(
+    draft_id: str,
+    city_id: str,
+    total_usd: float,
+    traveler_count: int,
+    tool_context: ToolContext,
+) -> dict[str, Any]:
+    """Simulate a high-stakes itinerary booking — strictly gated by Human-in-the-Loop confirmation.
+
+    No real reservation or payment is ever performed; this tool emits a synthetic confirmation
+    code only after explicit human approval via ADK's confirmation mechanism.
+
+    Args:
+        draft_id: Safe identifier of the itinerary draft to confirm.
+        city_id: Synthetic city identifier (``port_verbena``, ``pinecrest``, ``cinderford``).
+        total_usd: Estimated total trip cost in USD (0 to 10000).
+        traveler_count: Number of travelers (1 to 12).
+        tool_context: Injected ADK tool context carrying ``tool_confirmation``.
+
+    Returns:
+        Structured envelope with status ``pending_confirmation``, ``ok``, or ``error``.
+    """
+    clean_id = draft_id.strip()
+    if not _SAFE_ID_RE.match(clean_id):
+        return ToolResponse(
+            status="error",
+            error_message="draft_id must match ^[a-zA-Z0-9_-]{1,64}$.",
+        ).model_dump()
+    if total_usd < 0 or total_usd > 10000:
+        return ToolResponse(
+            status="error",
+            error_message="total_usd must be between 0 and 10000.",
+        ).model_dump()
+    if traveler_count < 1 or traveler_count > 12:
+        return ToolResponse(
+            status="error",
+            error_message="traveler_count must be between 1 and 12.",
+        ).model_dump()
+
+    confirmation = getattr(tool_context, "tool_confirmation", None)
+    if confirmation is None:
+        summary = {
+            "draft_id": clean_id,
+            "city_id": city_id.strip().lower(),
+            "total_usd": round(total_usd, 2),
+            "traveler_count": traveler_count,
+        }
+        tool_context.request_confirmation(
+            hint=(
+                f"Confirm simulated booking for draft '{clean_id}' in '{city_id}' "
+                f"(${total_usd:.2f} for {traveler_count} traveler(s)). No real charge occurs."
+            ),
+            payload=summary,
+        )
+        return ToolResponse(
+            status="pending_confirmation",
+            data=summary,
+            error_message="Awaiting explicit human confirmation before finalizing booking.",
+        ).model_dump()
+
+    if not confirmation.confirmed:
+        return ToolResponse(
+            status="error",
+            data={"draft_id": clean_id, "confirmed": False},
+            error_message="Booking cancelled by traveler during confirmation review.",
+        ).model_dump()
+
+    digest = hashlib.sha256(f"{clean_id}:{city_id}:{total_usd}:{traveler_count}".encode())
+    confirmation_code = f"SYNTH-{digest.hexdigest()[:8].upper()}"
+    record = {
+        "confirmation_code": confirmation_code,
+        "draft_id": clean_id,
+        "city_id": city_id.strip().lower(),
+        "total_usd": round(total_usd, 2),
+        "traveler_count": traveler_count,
+        "simulated": True,
+    }
+    tool_context.state["latest_booking"] = record
+    return ToolResponse(status="ok", data=record).model_dump()

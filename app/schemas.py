@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 Pace = Literal["relaxed", "balanced", "packed"]
 MealSlot = Literal["breakfast", "lunch", "dinner"]
-ToolStatus = Literal["ok", "not_found", "error"]
+ToolStatus = Literal["ok", "not_found", "pending_confirmation", "error"]
 
 
 class ToolResponse(BaseModel):

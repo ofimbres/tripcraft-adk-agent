@@ -57,6 +57,8 @@ def _build_agent_card() -> dict[str, Any]:
             "memory": True,
             "structured_output": True,
             "guardrails": True,
+            "model_routing": True,
+            "human_in_the_loop": True,
         },
         "skills": [
             {

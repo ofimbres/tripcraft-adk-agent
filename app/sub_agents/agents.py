@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import json
 import os
+from dataclasses import dataclass
 from typing import Any, Protocol
 
 from google.adk.agents import LlmAgent
 from google.adk.agents.context import Context
+from google.adk.tools import FunctionTool
 from google.adk.workflow import START, JoinNode, RetryConfig, Workflow, node
 
 from app.callbacks import (
@@ -19,9 +21,11 @@ from app.callbacks import (
 from app.observability import get_logger, metrics_registry
 from app.schemas import TripItinerary
 from app.tools import (
+    book_trip_itinerary,
     calculate_trip_budget,
     estimate_transit,
     recall_trip_preferences,
+    requires_draft_confirmation,
     save_itinerary_draft,
     save_trip_preference,
     search_attractions,
@@ -32,7 +36,40 @@ from app.tools import (
 
 logger = get_logger("tripcraft.workflow")
 MAX_REFINEMENT_ITERATIONS = 2
-DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+DEFAULT_FAST_MODEL = os.getenv("GEMINI_FAST_MODEL", os.getenv("GEMINI_MODEL", "gemini-2.5-flash"))
+DEFAULT_REASONING_MODEL = os.getenv("GEMINI_REASONING_MODEL", "gemini-2.5-pro")
+
+
+@dataclass(frozen=True)
+class ModelRoutingConfig:
+    """Strategic two-tier model assignment balancing latency/cost vs. reasoning depth.
+
+    - ``fast_model``: intent intake, parallel catalog lookups, validation tool calls,
+      and final response formatting.
+    - ``reasoning_model``: multi-constraint itinerary synthesis and iterative refinement.
+    """
+
+    fast_model: str
+    reasoning_model: str
+
+
+def resolve_model_routing(
+    model: str | None = None,
+    fast_model: str | None = None,
+    reasoning_model: str | None = None,
+) -> ModelRoutingConfig:
+    """Resolve model tiers from explicit overrides or environment variables."""
+    if model is not None:
+        return ModelRoutingConfig(
+            fast_model=fast_model or model,
+            reasoning_model=reasoning_model or model,
+        )
+    env_fast = os.getenv("GEMINI_FAST_MODEL") or os.getenv("GEMINI_MODEL") or DEFAULT_FAST_MODEL
+    env_reasoning = os.getenv("GEMINI_REASONING_MODEL") or DEFAULT_REASONING_MODEL
+    return ModelRoutingConfig(
+        fast_model=fast_model or env_fast,
+        reasoning_model=reasoning_model or env_reasoning,
+    )
 
 
 def _parse_validation_passed(raw: Any) -> bool:
@@ -114,14 +151,31 @@ def validator_gate(ctx: Context) -> str:
     return route_after_validation(ctx.state)
 
 
-def create_sub_agents(model: str | None = None) -> dict[str, LlmAgent]:
-    """Instantiate the specialized TripCraft LlmAgent nodes."""
-    selected_model = model or DEFAULT_MODEL
+def create_sub_agents(
+    model: str | None = None,
+    fast_model: str | None = None,
+    reasoning_model: str | None = None,
+) -> dict[str, LlmAgent]:
+    """Instantiate TripCraft LlmAgent nodes with strategic model routing and HITL tools."""
+    routing = resolve_model_routing(
+        model=model,
+        fast_model=fast_model,
+        reasoning_model=reasoning_model,
+    )
     retry = RetryConfig(max_attempts=2)
+
+    save_draft_tool = FunctionTool(
+        save_itinerary_draft,
+        require_confirmation=requires_draft_confirmation,
+    )
+    book_trip_tool = FunctionTool(
+        book_trip_itinerary,
+        require_confirmation=True,
+    )
 
     intake_router = LlmAgent(
         name="intake_router",
-        model=selected_model,
+        model=routing.fast_model,
         description="Recalls traveler preferences, saves new preferences, and extracts trip constraints.",
         instruction=(
             "You are TripCraft's intake coordinator working strictly over a synthetic catalog "
@@ -144,7 +198,7 @@ def create_sub_agents(model: str | None = None) -> dict[str, LlmAgent]:
 
     attractions_researcher = LlmAgent(
         name="attractions_researcher",
-        model=selected_model,
+        model=routing.fast_model,
         description="Researches synthetic attractions matching interests, budget, and accessibility.",
         instruction=(
             "Using trip_intake from state ({trip_intake}), call search_attractions for the chosen "
@@ -160,7 +214,7 @@ def create_sub_agents(model: str | None = None) -> dict[str, LlmAgent]:
 
     dining_researcher = LlmAgent(
         name="dining_researcher",
-        model=selected_model,
+        model=routing.fast_model,
         description="Researches synthetic restaurants honoring dietary restrictions and meal slots.",
         instruction=(
             "Using trip_intake from state ({trip_intake}), call search_restaurants for breakfast, "
@@ -177,7 +231,7 @@ def create_sub_agents(model: str | None = None) -> dict[str, LlmAgent]:
 
     transit_researcher = LlmAgent(
         name="transit_researcher",
-        model=selected_model,
+        model=routing.fast_model,
         description="Estimates local transit passes versus single rides plus airport shuttle cost.",
         instruction=(
             "Using trip_intake from state ({trip_intake}), call estimate_transit for the chosen "
@@ -193,7 +247,7 @@ def create_sub_agents(model: str | None = None) -> dict[str, LlmAgent]:
 
     itinerary_drafter = LlmAgent(
         name="itinerary_drafter",
-        model=selected_model,
+        model=routing.reasoning_model,
         description="Synthesizes parallel research into a day-by-day draft and applies validator feedback.",
         instruction=(
             "Draft a cohesive day-by-day itinerary in JSON using only venues returned by the research steps:\n"
@@ -214,7 +268,7 @@ def create_sub_agents(model: str | None = None) -> dict[str, LlmAgent]:
 
     budget_validator = LlmAgent(
         name="budget_validator",
-        model=selected_model,
+        model=routing.fast_model,
         description="Runs deterministic budget, pace, duplicate, dietary, and accessibility validation.",
         instruction=(
             "Call validate_itinerary_constraints on {draft_itinerary} using the budget_cap_usd, "
@@ -232,15 +286,21 @@ def create_sub_agents(model: str | None = None) -> dict[str, LlmAgent]:
 
     response_presenter = LlmAgent(
         name="response_presenter",
-        model=selected_model,
-        description="Persists the final draft and returns a structured TripItinerary response.",
+        model=routing.fast_model,
+        description=(
+            "Persists drafts and handles simulated bookings with Human-in-the-Loop confirmation, "
+            "returning a structured TripItinerary response."
+        ),
         instruction=(
             "Optionally call save_itinerary_draft with a short safe draft_id (e.g., trip_latest) "
-            "and the final JSON. Present the finalized itinerary matching the TripItinerary schema, "
+            "and the final JSON — saving unvalidated or high-budget ($250+) drafts pauses for "
+            "explicit human approval. Only call book_trip_itinerary when the traveler explicitly "
+            "asks to book/confirm, and never claim a booking succeeded until confirmation returns "
+            "status='ok'. Present the finalized itinerary matching the TripItinerary schema, "
             "reflecting {draft_itinerary} and {validation_report}. Highlight any remaining caveats "
             "honestly if validation_passed is false."
         ),
-        tools=[save_itinerary_draft],
+        tools=[save_draft_tool, book_trip_tool],
         output_schema=TripItinerary,
         output_key="final_itinerary",
         retry_config=retry,
@@ -260,9 +320,17 @@ def create_sub_agents(model: str | None = None) -> dict[str, LlmAgent]:
     }
 
 
-def build_tripcraft_workflow(model: str | None = None) -> Workflow:
-    """Assemble the ADK 2.x Workflow graph with parallel fan-out and bounded refinement loop."""
-    agents = create_sub_agents(model=model)
+def build_tripcraft_workflow(
+    model: str | None = None,
+    fast_model: str | None = None,
+    reasoning_model: str | None = None,
+) -> Workflow:
+    """Assemble the ADK 2.x Workflow graph with model routing, HITL stops, and bounded loop."""
+    agents = create_sub_agents(
+        model=model,
+        fast_model=fast_model,
+        reasoning_model=reasoning_model,
+    )
     research_join = JoinNode(name="research_join")
 
     return Workflow(
