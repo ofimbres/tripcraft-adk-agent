@@ -14,13 +14,13 @@ __pycache__/
 dist/
 build/
 
-# Local runtime state & traces
-data/
+# Local runtime state & traces (anchored to repo root so app/data/ stays tracked)
+/data/
 *.db
 *.db-journal
 *.sqlite
 *.sqlite3
-traces/
+/traces/
 *.jsonl
 
 # Terraform

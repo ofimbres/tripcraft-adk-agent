@@ -1,0 +1,26 @@
+[
+  {
+    "city_id": "port_verbena",
+    "mode": "harbor_tram",
+    "single_ride_usd": 2.75,
+    "daily_pass_usd": 9.0,
+    "airport_shuttle_usd": 14.0,
+    "avg_hop_minutes": 14
+  },
+  {
+    "city_id": "pinecrest",
+    "mode": "alpine_shuttle",
+    "single_ride_usd": 3.5,
+    "daily_pass_usd": 12.0,
+    "airport_shuttle_usd": 22.0,
+    "avg_hop_minutes": 22
+  },
+  {
+    "city_id": "cinderford",
+    "mode": "canal_metro",
+    "single_ride_usd": 2.25,
+    "daily_pass_usd": 7.5,
+    "airport_shuttle_usd": 11.0,
+    "avg_hop_minutes": 12
+  }
+]

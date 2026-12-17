@@ -1,0 +1,134 @@
+[
+  {
+    "id": "pv_rest_01",
+    "city_id": "port_verbena",
+    "name": "Kelp & Crumb Bakery",
+    "neighborhood": "Old Pier",
+    "cuisine": "bakery",
+    "meal_slots": ["breakfast"],
+    "avg_cost_usd": 14.0,
+    "dietary_tags": ["vegetarian", "vegan"],
+    "rating": 4.7
+  },
+  {
+    "id": "pv_rest_02",
+    "city_id": "port_verbena",
+    "name": "Tide Table Market Hall",
+    "neighborhood": "Harborfront",
+    "cuisine": "coastal",
+    "meal_slots": ["lunch", "dinner"],
+    "avg_cost_usd": 24.0,
+    "dietary_tags": ["vegetarian", "gluten_free"],
+    "rating": 4.8
+  },
+  {
+    "id": "pv_rest_03",
+    "city_id": "port_verbena",
+    "name": "North Point Taco Shack",
+    "neighborhood": "North Point",
+    "cuisine": "mexican",
+    "meal_slots": ["lunch"],
+    "avg_cost_usd": 16.0,
+    "dietary_tags": ["vegetarian", "vegan", "gluten_free", "dairy_free"],
+    "rating": 4.6
+  },
+  {
+    "id": "pv_rest_04",
+    "city_id": "port_verbena",
+    "name": "Lantern Oyster & Herb House",
+    "neighborhood": "Harborfront",
+    "cuisine": "modern_coastal",
+    "meal_slots": ["dinner"],
+    "avg_cost_usd": 52.0,
+    "dietary_tags": ["gluten_free", "dairy_free"],
+    "rating": 4.9
+  },
+  {
+    "id": "pc_rest_01",
+    "city_id": "pinecrest",
+    "name": "Moss & Mug Roasters",
+    "neighborhood": "Village Center",
+    "cuisine": "cafe",
+    "meal_slots": ["breakfast"],
+    "avg_cost_usd": 13.0,
+    "dietary_tags": ["vegetarian", "vegan", "dairy_free"],
+    "rating": 4.7
+  },
+  {
+    "id": "pc_rest_02",
+    "city_id": "pinecrest",
+    "name": "Trailhead Noodle Cabin",
+    "neighborhood": "West Ridge",
+    "cuisine": "ramen",
+    "meal_slots": ["lunch", "dinner"],
+    "avg_cost_usd": 20.0,
+    "dietary_tags": ["vegetarian", "vegan", "dairy_free"],
+    "rating": 4.8
+  },
+  {
+    "id": "pc_rest_03",
+    "city_id": "pinecrest",
+    "name": "East Shore Hearth Kitchen",
+    "neighborhood": "East Shore",
+    "cuisine": "farm_to_table",
+    "meal_slots": ["dinner"],
+    "avg_cost_usd": 46.0,
+    "dietary_tags": ["vegetarian", "gluten_free"],
+    "rating": 4.8
+  },
+  {
+    "id": "pc_rest_04",
+    "city_id": "pinecrest",
+    "name": "Pinecone Soup & Grain",
+    "neighborhood": "Village Center",
+    "cuisine": "soup_and_salad",
+    "meal_slots": ["lunch"],
+    "avg_cost_usd": 17.0,
+    "dietary_tags": ["vegetarian", "vegan", "gluten_free", "dairy_free"],
+    "rating": 4.5
+  },
+  {
+    "id": "cf_rest_01",
+    "city_id": "cinderford",
+    "name": "Kiln Morning Buns",
+    "neighborhood": "Canal District",
+    "cuisine": "bakery",
+    "meal_slots": ["breakfast"],
+    "avg_cost_usd": 11.0,
+    "dietary_tags": ["vegetarian"],
+    "rating": 4.8
+  },
+  {
+    "id": "cf_rest_02",
+    "city_id": "cinderford",
+    "name": "Canal Spice Dumpling Bar",
+    "neighborhood": "Midtown Wharf",
+    "cuisine": "asian_fusion",
+    "meal_slots": ["lunch", "dinner"],
+    "avg_cost_usd": 18.0,
+    "dietary_tags": ["vegetarian", "vegan", "dairy_free"],
+    "rating": 4.7
+  },
+  {
+    "id": "cf_rest_03",
+    "city_id": "cinderford",
+    "name": "South Bank Grain & Greens",
+    "neighborhood": "South Bank",
+    "cuisine": "mediterranean",
+    "meal_slots": ["lunch", "dinner"],
+    "avg_cost_usd": 19.0,
+    "dietary_tags": ["vegetarian", "vegan", "gluten_free", "dairy_free"],
+    "rating": 4.8
+  },
+  {
+    "id": "cf_rest_04",
+    "city_id": "cinderford",
+    "name": "Ironworks Supper Table",
+    "neighborhood": "Canal District",
+    "cuisine": "bistro",
+    "meal_slots": ["dinner"],
+    "avg_cost_usd": 44.0,
+    "dietary_tags": ["gluten_free"],
+    "rating": 4.9
+  }
+]

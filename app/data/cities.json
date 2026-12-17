@@ -1,0 +1,29 @@
+[
+  {
+    "city_id": "port_verbena",
+    "name": "Port Verbena",
+    "region": "Fictional Pacific Coast",
+    "summary": "Sunny harbor town known for coastal boardwalks, tide pools, indie bookstores, and seafood stalls.",
+    "walkability_score": 88,
+    "daily_transit_pass_usd": 9.0,
+    "tags": ["coastal", "foodie", "arts", "relaxed", "accessible"]
+  },
+  {
+    "city_id": "pinecrest",
+    "name": "Pinecrest",
+    "region": "Fictional Cascade Range",
+    "summary": "Alpine village offering pine-lined trails, scenic overlooks, hot springs, and cozy cabin cafes.",
+    "walkability_score": 68,
+    "daily_transit_pass_usd": 12.0,
+    "tags": ["nature", "hiking", "wellness", "family", "quiet"]
+  },
+  {
+    "city_id": "cinderford",
+    "name": "Cinderford",
+    "region": "Fictional River Valley",
+    "summary": "Walkable canal city celebrated for brick-warehouse museums, street markets, jazz clubs, and budget eats.",
+    "walkability_score": 94,
+    "daily_transit_pass_usd": 7.5,
+    "tags": ["arts", "history", "budget", "music", "foodie", "accessible"]
+  }
+]
